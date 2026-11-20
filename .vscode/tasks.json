@@ -1,0 +1,62 @@
+{
+  // Trojan Sentinel: run from VS Code with Terminal ▸ Run Task…, or press
+  // Cmd+Shift+B (Ctrl+Shift+B on Windows/Linux) for the default "run" task.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Trojan Sentinel: build",
+      "type": "shell",
+      "command": "make",
+      "args": ["-C", "backend"],
+      "problemMatcher": ["$gcc"],
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "Trojan Sentinel: run (choose port)",
+      "detail": "Builds the C++ backend, starts it on the port you type and opens the UI in your browser",
+      "type": "process",
+      "command": "${workspaceFolder}/backend/build/trojan-sentinel",
+      "args": ["--www", "${workspaceFolder}", "--port", "${input:port}", "--open"],
+      "dependsOn": "Trojan Sentinel: build",
+      "isBackground": true,
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": false, "clear": true },
+      "problemMatcher": {
+        "owner": "trojan-sentinel",
+        "pattern": { "regexp": "^__no_problems__$" },
+        "background": { "activeBegins": true, "beginsPattern": "^Trojan Sentinel backend", "endsPattern": "^\\s+open:" }
+      }
+    },
+    {
+      "label": "Trojan Sentinel: run on my network (phone / other device)",
+      "detail": "Same, but reachable from other devices on your Wi-Fi; an access token is generated and required",
+      "type": "process",
+      "command": "${workspaceFolder}/backend/build/trojan-sentinel",
+      "args": ["--www", "${workspaceFolder}", "--host", "0.0.0.0", "--port", "${input:port}", "--open"],
+      "dependsOn": "Trojan Sentinel: build",
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": false, "clear": true },
+      "problemMatcher": {
+        "owner": "trojan-sentinel",
+        "pattern": { "regexp": "^__no_problems__$" },
+        "background": { "activeBegins": true, "beginsPattern": "^Trojan Sentinel backend", "endsPattern": "^\\s+open:" }
+      }
+    },
+    {
+      "label": "Trojan Sentinel: test",
+      "type": "shell",
+      "command": "make",
+      "args": ["-C", "backend", "test"],
+      "group": "test",
+      "problemMatcher": ["$gcc"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "port",
+      "type": "promptString",
+      "description": "Port for the Trojan Sentinel backend (1024-65535). If it is busy, the next free port is used.",
+      "default": "8080"
+    }
+  ]
+}

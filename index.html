@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trojan Sentinel</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --panel2: #1c232d; --line: #2a323d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #4aa3ff;
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --troj: #c678dd; --est: #ffd166;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
+  header h1 span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  .status { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .pill { background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pill b { color: var(--muted); font-weight: 500; margin-right: 4px; }
+  .pill.alert { background: #3d1418; border-color: var(--bad); color: #ffb3ad; animation: blink 1s infinite; }
+  .pill.good { border-color: #2e6b3a; }
+  .pill.cal { border-color: var(--accent); }
+  .pill.warn { border-color: var(--warn); }
+  @keyframes blink { 50% { opacity: .6; } }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+
+  main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 390px; gap: 12px; padding: 12px; align-items: start; }
+  @media (max-width: 1250px) { main { grid-template-columns: 260px minmax(0, 1fr); } #right { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #right .card { margin: 0; } }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; padding: 12px 16px; } #right { grid-template-columns: 1fr; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  label { display: flex; justify-content: space-between; margin: 9px 0 3px; color: var(--muted); }
+  label output { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select, input[type=number] { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: inherit; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+  button.troj { border-color: #6b3f7a; color: #e3b3f0; }
+  button.troj.on { background: var(--troj); color: #1a0820; }
+  .row { display: flex; gap: 6px; margin-top: 8px; }
+  .row > * { flex: 1; }
+  .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); cursor: pointer; justify-content: flex-start; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+
+  canvas { display: block; width: 100%; }
+  #chip { aspect-ratio: 1; border-radius: 4px; cursor: crosshair; touch-action: manipulation; }
+  .chipbar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; }
+  .chipbar select { width: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .ramp { display: inline-block; width: 90px; height: 8px; border-radius: 2px; vertical-align: middle; margin: 0 4px; }
+
+  .chart { height: 120px; }
+  .chart.small { height: 90px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 2px 0 4px; display: flex; justify-content: space-between; }
+
+  #log { height: 220px; overflow: auto; font: 11.5px/1.5 ui-monospace, Menlo, monospace; }
+  #log div { padding: 1px 0; border-bottom: 1px solid #ffffff08; }
+  #log .t { color: var(--muted); margin-right: 6px; }
+  #log .info { color: #b5c0cc; } #log .warn, #log .fa { color: var(--warn); }
+  #log .alarm { color: #ff8b84; } #log .detect { color: var(--bad); font-weight: 700; } #log .trojan { color: var(--troj); }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; margin-top: 8px; }
+  th, td { padding: 4px 5px; border-bottom: 1px solid var(--line); text-align: right; }
+  th { color: var(--muted); font-weight: 500; }
+  th:first-child, td:first-child { text-align: left; }
+  .progress { height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  details summary { cursor: pointer; color: var(--muted); }
+  details ol { padding-left: 18px; margin: 8px 0 0; color: #c9d1d9; }
+  details li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trojan Sentinel <span>hardware-trojan detection with randomly placed on-chip sensors</span></h1>
+  <div class="status">
+    <div class="pill" id="stEnginePill"><b>Engine</b><span id="stEngine">…</span></div>
+    <div class="pill"><b>Cycle</b><span id="stCycle">0</span></div>
+    <div class="pill cal" id="stModePill"><b>Mode</b><span id="stMode">—</span></div>
+    <div class="pill"><b>Workload</b><span id="stPhase">—</span></div>
+    <div class="pill" id="stSysPill"><b>System</b><span id="stSys">—</span></div>
+    <div class="pill"><b>Coverage</b><span id="stCov">—</span></div>
+    <div class="pill"><b>Latency</b><span id="stLat">—</span></div>
+    <div class="pill"><b>Loc. error</b><span id="stLoc">—</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LEFT: controls ============ -->
+  <section id="left">
+    <div class="card">
+      <h2>Simulation</h2>
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="btnRun">▶ Run</button>
+        <button id="btnStep">Step</button>
+        <button id="btnSkip" title="Fast-forward to the end of calibration">⏩ Calibrate</button>
+      </div>
+      <label>Speed <output id="oSpeed">4</output></label>
+      <input type="range" id="speed" min="1" max="60" value="4">
+      <p class="hint" id="speedHint">cycles simulated per frame</p>
+    </div>
+
+    <div class="card">
+      <h2>Sensor network</h2>
+      <label>Number of sensors <output id="oN">12</output></label>
+      <input type="range" id="nSensors" min="2" max="64" value="12">
+      <label>Placement</label>
+      <select id="placement">
+        <option value="uniform">Uniform random</option>
+        <option value="spread">Spread random (best-candidate)</option>
+      </select>
+      <label>Sensor reach σ (tiles) <output id="oSigma">3.0</output></label>
+      <input type="range" id="sigma" min="1.5" max="5" step="0.5" value="3">
+      <label>Calibration cycles <output id="oCal">1500</output></label>
+      <input type="range" id="calib" min="600" max="3000" step="100" value="1500">
+      <label>Threshold margin <output id="oMargin">1.4</output></label>
+      <input type="range" id="margin" min="1.0" max="2.5" step="0.05" value="1.4">
+      <label>Seed</label>
+      <input type="number" id="seed" value="7">
+      <div class="row">
+        <button id="btnShuffle" title="New random seed → new sensor positions and new die">🎲 Re-place</button>
+        <button id="btnReset">Reset</button>
+      </div>
+      <p class="hint">Changing sensors resets the simulation, because the baseline belongs to each sensor and has to be relearned.</p>
+    </div>
+
+    <div class="card">
+      <h2>Hardware trojan</h2>
+      <label>Type</label>
+      <select id="trojanType"></select>
+      <p class="hint" id="trojanDesc"></p>
+      <div class="row">
+        <button class="troj" id="btnInsert">Insert (random)</button>
+        <button class="troj" id="btnPlace" title="Then click on the die">Click to place</button>
+      </div>
+      <div class="row">
+        <button id="btnRemove">Remove</button>
+        <button id="btnClear" title="Acknowledge and re-arm all sensor alarms">Re-arm alarms</button>
+      </div>
+      <label class="check"><input type="checkbox" id="reveal"> Reveal trojan (ground truth)</label>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>How the detector works</summary>
+        <ol>
+          <li><b>Random placement.</b> N sensors are dropped at random spots on the die. Each one picks up power, EM and thermal signals from its neighbourhood, weighted by a Gaussian of width σ.</li>
+          <li><b>Learn normal (golden model).</b> A trusted test program runs every workload phase. For each sensor and channel, a regression learns what the reading should be given the workload's activity counters, and how much noise to expect.</li>
+          <li><b>Set thresholds.</b> The detector then runs on more clean data. Each sensor's threshold is the larger of (worst clean score × margin) and (mean + 6σ).</li>
+          <li><b>Monitor.</b> Every cycle: residual z-scores → weighted sum → subtract chip-wide median (rejects global noise) → EWMA. An alarm latches once the score stays above threshold for 3 cycles.</li>
+          <li><b>Localize.</b> A matched filter finds the tile whose sensitivity pattern best explains which sensors are alarming.</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ CENTER: chip ============ -->
+  <section id="center">
+    <div class="card">
+      <div class="chipbar">
+        <h2 style="margin:0">Die floorplan · 32×32 tiles</h2>
+        <span style="flex:1"></span>
+        <span style="color:var(--muted)">Overlay</span>
+        <select id="overlay">
+          <option value="activity">Switching activity</option>
+          <option value="temp">Temperature</option>
+          <option value="coverage">Sensor coverage</option>
+          <option value="floorplan">Floorplan only</option>
+        </select>
+      </div>
+      <canvas id="chip"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card">
+      <h2>All sensors · anomaly score ÷ threshold <span style="text-transform:none;letter-spacing:0">click a bar to inspect</span></h2>
+      <canvas id="bars" class="chart small"></canvas>
+    </div>
+  </section>
+
+  <!-- ============ RIGHT: detail, log, experiment ============ -->
+  <section id="right">
+    <div class="card">
+      <h2>Sensor <span id="selName" style="color:var(--text)">S0</span></h2>
+      <div class="sub"><span>Power reading vs golden-model prediction (±3σ)</span><span id="selPos"></span></div>
+      <canvas id="chartP" class="chart"></canvas>
+      <div class="sub" style="margin-top:8px"><span>Anomaly score (EWMA) vs threshold</span><span id="selScore"></span></div>
+      <canvas id="chartS" class="chart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Event log</h2>
+      <div id="log"></div>
+    </div>
+
+    <div class="card">
+      <h2>Monte-Carlo experiment</h2>
+      <p class="hint" style="margin-top:0">For each sensor count, run trials with random placement and a random trojan location: calibrate → 400 clean cycles (counts false alarms) → insert trojan → up to 700 cycles to detect.</p>
+      <div class="row">
+        <select id="expType"></select>
+        <select id="expTrials">
+          <option value="5">5 trials/pt</option>
+          <option value="10" selected>10 trials/pt</option>
+          <option value="20">20 trials/pt</option>
+        </select>
+      </div>
+      <div class="row"><button class="primary" id="btnExp">Run sweep</button></div>
+      <div class="progress"><div id="expProg"></div></div>
+      <canvas id="expChart" class="chart" style="margin-top:10px;display:none"></canvas>
+      <div id="expTable"></div>
+    </div>
+  </section>
+</main>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

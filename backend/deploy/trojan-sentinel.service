@@ -1,0 +1,64 @@
+# systemd unit for running the backend on a Linux device (e.g. Raspberry Pi)
+# with the OS sandbox turned all the way up.
+#
+#   sudo mkdir -p /opt/trojan-sentinel/www /etc/trojan-sentinel
+#   sudo cp backend/build/trojan-sentinel /opt/trojan-sentinel/
+#   sudo cp index.html app.js engine.js /opt/trojan-sentinel/www/
+#   openssl rand -hex 16 | sudo tee /etc/trojan-sentinel/token >/dev/null
+#   sudo chmod 600 /etc/trojan-sentinel/token
+#   sudo cp backend/deploy/trojan-sentinel.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now trojan-sentinel
+#   # then open http://<device-ip>:8080/?token=<contents of the token file>
+
+[Unit]
+Description=Trojan Sentinel hardware-trojan detection simulator
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/trojan-sentinel/trojan-sentinel --www /opt/trojan-sentinel/www --host 0.0.0.0 --port 8080 --token-file ${CREDENTIALS_DIRECTORY}/token --quiet
+LoadCredential=token:/etc/trojan-sentinel/token
+Restart=on-failure
+RestartSec=2
+
+# --- identity & privileges
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# --- filesystem
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadOnlyPaths=/opt/trojan-sentinel
+
+# --- kernel & system surface
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+# --- resource caps
+MemoryMax=128M
+CPUQuota=80%
+TasksMax=64
+LimitNOFILE=256
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
